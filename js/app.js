@@ -1,4 +1,4 @@
-import {RANKS,COLORS,rankSet,thresholds,standard,markInfo,value,rankName} from './ranks.js';
+import {bwReps,RANKS,COLORS,rankSet,thresholds,standard,markInfo,value,rankName} from './ranks.js';
 import {defaultPlan,resolve,estMinutes,suggest,analyse,PRIORITY,BIG,BIGNAME,weakest,weekNo,blockNo} from './program.js';
 import {LIFTS,liftFor} from './form.js';
 import {openCamera} from './camera.js';
@@ -133,7 +133,7 @@ V.me=()=>{
   const TV=['chest','lats','middle back','shoulders','quadriceps','hamstrings','glutes','biceps','triceps','calves','abdominals'];
   return `<section class="hero">${badge(oi,112)}<div><h1>${ov==null?'Unranked':rankName(ov)}</h1><p>Average of your big lifts at ${bw()} lb. Graded against grown men, no curve.</p></div></section>
   <div class="ladder">${RANKS.map((r,i)=>`<span class="${i===oi?'on':''}" style="--c:${COLORS[i]}"><i></i>${r}</span>`).join('')}</div>
-  ${Object.keys(BIG).map(k=>{const r=B[k];return `<div class="row rl" data-a="ex" data-id="${esc(BIG[k])}">${badge(r?r.i:-1,38)}<div><b>${BIGNAME[k]}</b>${r?`<small>${r.full}. ${r.next?`${fmt(r.next)} ${r.unit} for ${RANKS[r.i+1]}, you are at ${fmt(r.v)}`:'Top rank'}</small>${bar(r.frac,r.i)}`:'<small>No proof yet</small>'}</div></div>`}).join('')}
+  ${Object.keys(BIG).map(k=>{const r=B[k];return `<div class="row rl" data-a="ex" data-id="${esc(BIG[k])}">${badge(r?r.i:-1,38)}<div><b>${BIGNAME[k]}</b>${r?`<small>${r.full}. ${r.next?r.type==='total'?`${bwReps(r.next,r.bw)} in a row for ${RANKS[r.i+1]}, you are at ${bwReps(r.v,r.bw)}`:`${fmt(r.next)} ${r.unit} for ${RANKS[r.i+1]}, you are at ${fmt(r.v)}`:'Top rank'}</small>${bar(r.frac,r.i)}`:'<small>No proof yet</small>'}</div></div>`}).join('')}
   <h2>Muscle map</h2>${bodySVG(k=>m[k]?COLORS[Math.min(7,Math.floor(m[k].score))]:'#353a37',k=>cap(k)+': '+(m[k]?rankName(m[k].score):'unproven'))}
   <p>${ms.length>1?`Strongest: ${ms[0][0]} (${rankName(ms[0][1].score)}). Weakest: ${ms.at(-1)[0]} (${rankName(ms.at(-1)[1].score)}).`:''}${un.length?` Unproven: ${un.join(', ')}. Grey means you have logged nothing for it.`:''}</p>
   <h2>The honest read</h2>${a.map(x=>`<details class="read" ${['body','strength'].includes(x.tag)?'open':''}><summary>${esc(x.t)}</summary><p>${esc(x.b)}</p><p class="do">${esc(x.a)}</p></details>`).join('')}
@@ -154,13 +154,13 @@ const closeSheet=()=>{$('#sheet').hidden=true;$('#sheet').innerHTML='';document.
 const ask=(t,b,yes,fn)=>{sheet(`<h2>${t}</h2><p>${b}</p><button class="big" id="yes">${yes}</button><button class="ghost" data-a="close">Cancel</button>`);$('#yes').onclick=()=>{closeSheet();fn()}};
 function exSheet(id){const e=by[id];if(!e)return;const b=bests()[id],t=thresholds(e,bw()),h=history(id).filter(x=>!x.baseline).reverse(),lf=liftFor(e),st=standard(e);
   const pts=h.map(x=>({d:x.d,v:x.sets.reduce((a,s)=>{const v=st?value(e,s,bw()):e.k==='cardio'?+s.min||0:+s.w||+s.r||+s.s||0;return !v?a:!a?v:t?.lower?Math.min(a,v):Math.max(a,v)},0)})).filter(p=>p.v);
-  const show=v=>st.type==='total'?(v-bw()>=2.5?`+${Math.round(v-bw())} lb`:`${Math.max(1,Math.round((v/bw()-1)*30))} reps`):st.type==='pace'?`${Math.floor(v)}:${String(Math.round(v%1*60)).padStart(2,'0')}`:fmt(v)+(t.unit==='reps'?'':' '+t.unit);
+  const show=v=>st.type==='total'?(/weighted/i.test(e.n)&&v-bw()>=2.5?`+${Math.ceil(v-bw())} lb`:`${bwReps(v,bw())} rep${bwReps(v,bw())>1?'s':''}`):st.type==='pace'?`${Math.floor(v)}:${String(Math.round(v%1*60)).padStart(2,'0')}`:fmt(v)+(t.unit==='reps'?'':' '+t.unit);
   sheet(`<h2>${esc(e.n)}</h2><p class="dim">${cap(e.pm.join(', '))}${e.sm.length?`, with ${esc(e.sm.join(', '))}`:''}. ${cap(e.eq)}.</p>
   ${b?`<div class="best">${b.r?badge(b.r.i,56):''}<div><b>${b.r?b.r.full:'Best'}</b><small>${esc(setText(e,b.s))} on ${nice(b.d)}</small></div></div>`:''}
   <div class="chips">${S.active?`<button data-a="addthis" data-id="${esc(id)}">Add to workout</button>`:`<button data-a="logthis" data-id="${esc(id)}">Log it now</button>`}${lf?`<button data-a="cam" data-k="${lf}">Check form</button>`:''}<a href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.n+' exercise form')}" target="_blank" rel="noopener">Watch a demo</a></div>
   ${e.ins.length?`<h3>How to do it</h3><ol>${e.ins.map(i=>`<li>${esc(i)}</li>`).join('')}</ol>`:''}
-  ${t?`<h3>${st.type==='total'?'Added weight for one rep, or bodyweight reps':st.type==='load'?`One-rep max to reach each rank at ${bw()} lb`:st.type==='pace'?'Mile pace for each rank':'To reach each rank'}</h3><div class="std">${t.vals.map((v,i)=>`<span class="${b?.r&&b.r.i>=i+1?'got':''}">${badge(i+1,26)}${RANKS[i+1]}</span><b>${show(v)}</b>`).join('')}</div>${st.est?'<p class="dim">Estimated standard. Machines, cables and angles differ between gyms.</p>':''}`:'<p class="dim">Not ranked. This one is about quality, so chasing a number would miss the point.</p>'}
-  <h3>Progress</h3>${chart(pts,st?.type==='load'?'lb est. max':t?.unit||'',t?.lower)}${h.slice(-6).reverse().map(x=>`<p class="hist"><span>${nice(x.d)}</span>${esc(x.sets.map(s=>setText(e,s)).join(', '))}</p>`).join('')}
+  ${t?`<h3>${st.type==='total'?(/weighted/i.test(e.n)?'Added weight for one rep to reach each rank':'Strict reps in a row to reach each rank'):st.type==='load'?`One-rep max to reach each rank at ${bw()} lb`:st.type==='pace'?'Mile pace for each rank':'To reach each rank'}</h3><div class="std">${t.vals.map((v,i)=>`<span class="${b?.r&&b.r.i>=i+1?'got':''}">${badge(i+1,26)}${RANKS[i+1]}</span><b>${show(v)}</b>`).join('')}</div>${st.est?'<p class="dim">Estimated standard. Machines, cables and angles differ between gyms.</p>':''}`:'<p class="dim">Not ranked. This one is about quality, so chasing a number would miss the point.</p>'}
+  <h3>Progress</h3>${chart(st?.type==='total'?pts.map(p=>({...p,v:bwReps(p.v,bw())})):pts,st?.type==='total'?'reps at bodyweight':st?.type==='load'?'lb est. max':t?.unit||'',t?.lower)}${h.slice(-6).reverse().map(x=>`<p class="hist"><span>${nice(x.d)}</span>${esc(x.sets.map(s=>setText(e,s)).join(', '))}</p>`).join('')}
   ${e.custom?`<button class="quiet" data-a="delex" data-id="${esc(id)}">Delete this exercise</button>`:''}`)}
 function picker(title,fn){sheet(`<h2>${title}</h2>${libHead()}<div id="ll"></div>`);pick=fn;lib.n=40;$('#ll').innerHTML=libList()}
 let editing=null;

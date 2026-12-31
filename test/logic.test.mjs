@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'fs';
-import {rankSet,standard,thresholds} from '../js/ranks.js';
+import {bwReps,rankSet,standard,thresholds} from '../js/ranks.js';
 import {defaultPlan,resolve,estMinutes,suggest,analyse,weakest,BIG} from '../js/program.js';
 import {FormSession,liftFor,LIFTS} from '../js/form.js';
 const EX=JSON.parse(fs.readFileSync(new URL('../data/exercises.json',import.meta.url)));const by=Object.fromEntries(EX.map(e=>[e.id,e]));
@@ -49,3 +49,5 @@ const front=o=>{const p=[];for(let i=0;i<33;i++)p.push({x:400,y:100-o.up});const
 test('jump height and cave',()=>{let s=run('jump',(u,x=0)=>front({up:x>.3&&x<.7?Math.sin((x-.3)/.4*Math.PI)*140:0,dip:x>.7&&x<.98?45:0,kn:32}),3,1.6,{heightIn:70});console.log('jump',s.best,ids(s));assert.equal(s.n,3);assert.ok(Math.abs(s.best-140*70*.88/410)<2.5);assert.deepEqual(ids(s),[]);
  s=run('squatfront',u=>front({up:0,dip:110*u,kn:32-14*u}),4);console.log('cave',s.n,ids(s));assert.deepEqual([s.n,...ids(s)],[4,'cave']);s=run('squatfront',u=>front({up:0,dip:110*u,kn:32+8*u}),4);assert.deepEqual([s.n,...ids(s)],[4])});
 test('camera mapping',()=>{const c={};EX.forEach(e=>{const l=liftFor(e);if(l){assert.ok(LIFTS[l]);(c[l]??=[]).push(e.n)}});for(const k in c)console.log(k,c[k].length,c[k].slice(0,40).join('; '))});
+test('pull-up targets in reps are exactly enough for each rank',()=>{for(const b of [130,165,175,220]){const v=thresholds(by.Pullups,b).vals,n=v.map(x=>bwReps(x,b));if(b===165)console.log('pull-up reps',n.join(' '));
+ n.forEach((k,i)=>{assert.ok(rankSet(by.Pullups,{w:0,r:k},b).i>=i+1);if(k>2)assert.ok(rankSet(by.Pullups,{w:0,r:k-1},b).i<=i)});for(let r=1;r<40;r++)assert.equal(bwReps(rankSet(by.Pullups,{w:0,r},b).v,b),r)}});

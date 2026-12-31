@@ -66,7 +66,9 @@ const MARK={
   x_60_yard_dash:{th:[8.6,8.1,7.6,7.2,6.9,6.7,6.4],unit:'sec',lower:true,label:'Best time (sec)'},
 };
 export const markInfo=ex=>MARK[ex.id]||null;
-export const e1rm=(w,r)=>r<=0||w<=0?0:r===1?w:w*(1+Math.min(r,20)/30);
+export const e1rm=(w,r,cap=20)=>r<=0||w<=0?0:r===1?w:w*(1+Math.min(r,cap)/30);
+// strict bodyweight reps needed to match a total load (inverse of e1rm at bodyweight)
+export const bwReps=(total,bw)=>total<=bw*(1+1e-9)?1:Math.max(2,Math.ceil((total/bw-1)*30-1e-6));
 const scale=bw=>Math.pow(bw,2/3)*Math.pow(REF_BW,1/3);
 // thresholds in the units you'd see in the gym, for this bodyweight
 export function thresholds(ex,bw){
@@ -81,7 +83,7 @@ export function value(ex,set,bw){
   if(s.type==='pace')return set.mi>=1&&set.min>0?set.min/Math.pow(set.mi,1.06):0; // Riegel mile equivalent
   if(s.type==='time')return +set.s||0;
   if(s.type==='reps')return +set.r||0;
-  if(s.type==='total')return e1rm((set.bw||bw)+(+set.w||0),+set.r||0);
+  if(s.type==='total')return e1rm((set.bw||bw)+(+set.w||0),+set.r||0,60); // high-rep sets must be able to reach every rank
   if(ex.k==='carry')return +set.w||0;
   return e1rm(+set.w||0,+set.r||0);
 }
@@ -99,6 +101,6 @@ export function rankOf(v,vals,lower){
 export function rankSet(ex,set,bw){
   const b=set.bw||bw,t=thresholds(ex,b);if(!t)return null;
   const v=value(ex,set,b);const r=rankOf(v,t.vals,t.lower);
-  return r&&{...r,v,unit:t.unit,est:!!t.est,lower:!!t.lower};
+  return r&&{...r,v,bw:b,type:t.type,unit:t.unit,est:!!t.est,lower:!!t.lower};
 }
 export const rankName=score=>{const i=Math.max(0,Math.min(7,Math.floor(score)));return i===7?'Olympian':RANKS[i]+' '+['III','II','I'][Math.min(2,Math.floor((score-i)*3))]};
