@@ -1,4 +1,4 @@
-# Dugout
+# Liftoff
 
 A personal lift log, weekly schedule, strength ranks and camera form checker. It is a static web app with no server, no accounts and no build step.
 

@@ -70,7 +70,7 @@ const sel=(id,o,v)=>`<select id="${id}">${o.map(([k,n])=>`<option value="${k}" $
 const inp=(id,l,v,x='')=>`<label>${l}<input id="${id}" inputmode="decimal" autocomplete="off" value="${esc(v??'')}" ${x}></label>`;
 function setup(p={}){
   const lim=[['short','Short'],['average','Average'],['long','Long']];
-  return `<form class="setup" data-f="setup"><h1>${S.profile?'Your build':'Dugout'}</h1><p class="lead">${S.profile?'Change what changed.':'Put in real numbers. The app is only as honest as you are.'}</p>
+  return `<form class="setup" data-f="setup"><h1>${S.profile?'Your build':'Liftoff'}</h1><p class="lead">${S.profile?'Change what changed.':'Put in real numbers. The app is only as honest as you are.'}</p>
   <div class="two">${inp('p_age','Age',p.age)}${inp('p_lb','Bodyweight (lb)',p.lb)}${inp('p_ft','Height (ft)',p.inch?Math.floor(p.inch/12):'')}${inp('p_in','Height (in)',p.inch?p.inch%12:'')}${inp('p_bf','Body fat % (guess)',p.bf)}${inp('p_years','Years lifting',p.years)}</div>
   <label>Build${sel('p_build',[['stocky','Bulky, gain easily'],['medium','In between'],['lean','Naturally skinny']],p.build)}</label>
   <div class="two"><label>Arms for your height${sel('p_arms',lim,p.arms||'average')}</label><label>Legs for your height${sel('p_legs',lim,p.legs||'average')}</label></div>
@@ -239,7 +239,7 @@ const A={
   dellog:d=>ask('Delete this workout?','Ranks and history will be recalculated.','Delete',()=>{S.logs=S.logs.filter(l=>l.id!==d.id);save();render()}),
   editlog:d=>{if(S.active)return toast('Finish or discard the workout you have open first.');const l=S.logs.find(x=>x.id===d.id);S.active={id:l.id,name:l.name,start:l.start,end:l.end,d:l.d,tpl:l.tpl,items:l.items.filter(i=>by[i.ex]).map(i=>({lo:0,hi:0,...i,rest:0,note:'',alts:[i.ex],why:'',sets:i.sets.map(s=>({...s,done:true}))}))};save();closeSheet();tab='today';render(1)},
   profile:()=>{sheet(setup({...S.profile,lb:bw()}))},
-  export:async()=>{const txt=JSON.stringify(S),f=new File([txt],`dugout-backup-${iso()}.json`,{type:'application/json'});
+  export:async()=>{const txt=JSON.stringify(S),f=new File([txt],`liftoff-backup-${iso()}.json`,{type:'application/json'});
     try{if(navigator.canShare?.({files:[f]}))return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
     sheet(`<h2>Back up my data</h2><p>Save the file, or copy the text and keep it in Notes.</p><a class="big" download="${f.name}" href="${URL.createObjectURL(f)}">Save file</a><button class="ghost" id="cp">Copy text</button><textarea readonly rows="5">${esc(txt)}</textarea>`);$('#cp').onclick=()=>navigator.clipboard.writeText(txt).then(()=>toast('Copied.'),()=>toast('Copy failed. Select the text yourself.'))},
   erase:()=>ask('Erase everything?','Every workout, rank and setting on this phone goes. There is no undo.','Erase it all',()=>{S=fresh();index();save();tab='today';render(1)}),
@@ -259,7 +259,7 @@ document.addEventListener('change',async e=>{const t=e.target;
   if(t.id.startsWith('wk_')){S.plan.week[+t.id.slice(3)]=t.value||null;save()}
   if(t.id==='season'){S.plan.season=t.checked?'in':'off';save();render()}
   if(t.id==='camvoice'){S.voice=t.checked;save()}
-  if(t.id==='import'){const f=t.files[0];t.value='';try{const d=JSON.parse(await f.text());if(d.v!==1||!Array.isArray(d.logs)||!d.plan?.templates||!d.profile||!Array.isArray(d.custom)||!Array.isArray(d.bws))throw 0;ask('Restore this backup?',`It has ${d.logs.filter(l=>!l.baseline).length} workouts and replaces what is on this phone.`,'Restore',()=>{S={...fresh(),...d};index();save();render(1)})}catch{toast('That file is not a Dugout backup.')}}});
+  if(t.id==='import'){const f=t.files[0];t.value='';try{const d=JSON.parse(await f.text());if(d.v!==1||!Array.isArray(d.logs)||!d.plan?.templates||!d.profile||!Array.isArray(d.custom)||!Array.isArray(d.bws))throw 0;ask('Restore this backup?',`It has ${d.logs.filter(l=>!l.baseline).length} workouts and replaces what is on this phone.`,'Restore',()=>{S={...fresh(),...d};index();save();render(1)})}catch{toast('That file is not a Liftoff backup.')}}});
 document.addEventListener('submit',e=>{e.preventDefault();const g=i=>document.getElementById(i)?.value;
   if(e.target.dataset.f==='newex'){const x={id:'c_'+uid(),n:g('n_n').trim(),eq:g('n_e'),lv:'intermediate',mc:'compound',cat:g('n_k')==='cardio'?'cardio':'strength',k:g('n_k'),pm:[g('n_m')],sm:[],ins:[],custom:true};if(!x.n)return;S.custom.push(x);index();save();closeSheet();render();return exSheet(x.id)}
   const n=k=>num(g(k)),p={age:n('p_age'),lb:n('p_lb'),inch:(n('p_ft')||0)*12+(n('p_in')||0),bf:n('p_bf'),years:n('p_years'),build:g('p_build'),arms:g('p_arms'),legs:g('p_legs'),sport:g('p_sport'),inj:g('p_inj').trim()};
