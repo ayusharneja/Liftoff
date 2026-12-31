@@ -1,0 +1,51 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'fs';
+import {rankSet,standard,thresholds} from '../js/ranks.js';
+import {defaultPlan,resolve,estMinutes,suggest,analyse,weakest,BIG} from '../js/program.js';
+import {FormSession,liftFor,LIFTS} from '../js/form.js';
+const EX=JSON.parse(fs.readFileSync(new URL('../data/exercises.json',import.meta.url)));const by=Object.fromEntries(EX.map(e=>[e.id,e]));
+test('every programmed id exists and each day fits an hour',()=>{const p=defaultPlan('2027-01-04');for(const[k,t]of Object.entries(p.templates)){t.slots.forEach(s=>s.ids.forEach(i=>assert.ok(by[i],i)));const m=estMinutes(resolve(t,p,'2027-01-04','bench'));console.log(k,m);assert.ok(m<=66,k+m)}});
+test('accessories rotate each block, main lifts stay',()=>{const p=defaultPlan('2027-01-04'),a=resolve(p.templates.legsA,p,'2027-01-04'),b=resolve(p.templates.legsA,p,'2027-02-02');assert.equal(a[1].id,b[1].id);assert.notEqual(a[2].id,b[2].id)});
+test('ranks',()=>{const g=(id,s)=>rankSet(by[id],s,175);const r={squat:g(BIG.squat,{w:265,r:1}),bench:g(BIG.bench,{w:180,r:1}),dead:g(BIG.dead,{w:335,r:1}),pull:g(BIG.pull,{w:0,r:19})};
+ for(const k in r)console.log(k,r[k].full);assert.equal(weakest(r),'bench');assert.equal(r.pull.name,'Diamond');
+ console.log(analyse({age:30,bf:18,build:'stocky',arms:'average',legs:'average',years:4,sport:'baseball'},r,175).map(x=>x.t).join(' / '));
+ for(const id of ['Trap_Bar_Deadlift','x_dumbbell_bulgarian_split_squat','x_half_kneeling_landmine_press','x_hammer_strength_incline_press','x_cable_lateral_raise','x_machine_lateral_raise','Side_Lateral_Raise','Leg_Press','Seated_Leg_Curl','Hammer_Curls','Weighted_Pull_Ups','Dumbbell_Bench_Press','x_chest_supported_row_machine','x_cable_external_rotation_at_90_degrees','Face_Pull','Standing_Calf_Raises','Dumbbell_Shoulder_Press','x_pendulum_squat']){const e=by[id],q=/Weighted/.test(id);console.log(id,'gold',Math.round(thresholds(e,165).vals[2]),JSON.stringify(suggest(e,8,12,[],165,false,r)))}});
+test('thresholds rise for every exercise',()=>{for(const e of EX){const t=thresholds(e,165);if(!t)continue;for(let i=1;i<7;i++)assert.ok(t.lower?t.vals[i]<t.vals[i-1]:t.vals[i]>t.vals[i-1],e.id)}});
+test('progression',()=>{const e=by[BIG.bench],h=(w,...r)=>({sets:r.map(x=>({w,r:x}))});assert.equal(suggest(e,4,6,[h(150,6,6,6)],165).w,155);assert.equal(suggest(e,4,6,[h(150,6,5,4)],165).w,150);assert.equal(suggest(e,4,6,[h(150,3,3),h(150,4,3)],165).w,135)});
+// ---- synthetic skeletons ----
+const rad=Math.PI/180;
+function fig(o){ // side view facing +x. angles: shin, thigh, torso from vertical; arm angles from vertical-down
+  const A=(o.heel||0),L=o.L||100,an={x:300,y:520},p=[];
+  const kn={x:an.x+Math.sin(o.shin*rad)*105,y:an.y-Math.cos(o.shin*rad)*105};
+  const hip={x:kn.x-Math.sin(o.thigh*rad)*105,y:kn.y-Math.cos(o.thigh*rad)*105};
+  const sh={x:hip.x+Math.sin(o.torso*rad)*130,y:hip.y-Math.cos(o.torso*rad)*130};
+  const ua=(o.ua||0)*rad,fa=(o.fa||0)*rad;
+  const el={x:sh.x+Math.sin(ua)*75,y:sh.y+Math.cos(ua)*75},wr={x:el.x+Math.sin(fa)*70,y:el.y+Math.cos(fa)*70};
+  const head={x:sh.x+15,y:sh.y-50};for(let i=0;i<33;i++)p.push({...head});
+  const set=(i,q)=>{p[i]={...q};p[i+1]={x:q.x+6,y:q.y}};
+  set(11,sh);set(13,el);set(15,wr);set(23,hip);set(25,kn);set(27,an);set(29,{x:an.x-15,y:530-A});set(31,{x:an.x+45,y:532});return p}
+const run=(key,poseAt,reps,sec=3,o)=>{const s=new FormSession(key,o);let t=0;const step=q=>{const p=q.map(v=>({x:v.x/800+(Math.random()-.5)*.003,y:v.y/600+(Math.random()-.5)*.003,visibility:.95}));s.push(p,800,600,t);t+=40};
+  for(let i=0;i<40;i++)step(poseAt(0));for(let r=0;r<reps;r++){for(let i=0;i<=sec*25;i++)step(poseAt((1-Math.cos(i/(sec*25)*2*Math.PI))/2,i/(sec*25)));for(let i=0;i<12;i++)step(poseAt(0))}return s.summary()};
+const ids=s=>s.faults.map(f=>f.id);
+const sq=(d,lean,x={})=>u=>fig({shin:30*u,thigh:d*u,torso:lean*u,ua:0,fa:0,...(x.f?x.f(u):{})});
+const expect=(name,s,n,want)=>test('form: '+name,()=>{console.log(name,s.n,ids(s).join());assert.equal(s.n,n);assert.deepEqual(ids(s).sort(),want.sort())});
+expect('good squat',run('squat',sq(95,38),5),5,[]);
+expect('high squat',run('squat',sq(62,35),5),5,['shallow']);
+expect('folded squat',run('squat',sq(97,62),4),4,['lean']);
+expect('heels up squat',run('squat',sq(97,38,{f:u=>({heel:25*u})}),4),4,['heels']);
+expect('dive-bomb squat',run('squat',sq(97,38),4,.8),4,['dive']);
+expect('good rdl',run('rdl',u=>fig({shin:3*u,thigh:33*u,torso:70*u,ua:-3*u,fa:-3*u}),5),5,[]);
+expect('squatted rdl',run('rdl',u=>fig({shin:28*u,thigh:50*u,torso:55*u,ua:0,fa:0}),4),4,['squatty']);
+expect('good curl',run('curl',u=>fig({shin:0,thigh:0,torso:0,ua:5*u,fa:10+130*u}),6),6,[]);
+expect('swinging curl',run('curl',u=>fig({shin:0,thigh:0,torso:-22*u,ua:5*u,fa:10+130*u}),6),6,['swing']);
+expect('elbow drift curl',run('curl',u=>fig({shin:0,thigh:0,torso:0,ua:45*u,fa:10+150*u}),6),6,['elbow']);
+expect('good press',run('press',u=>fig({shin:0,thigh:0,torso:0,ua:40+140*u,fa:150+30*u}),5),5,[]);
+expect('leaning press',run('press',u=>fig({shin:0,thigh:0,torso:-24*u,ua:40+140*u,fa:150+30*u}),5),5,['leanback']);
+expect('good row',run('row',u=>fig({shin:10,thigh:35,torso:60,ua:-85*u,fa:5-5*u}),5),5,[]);
+expect('short row',run('row',u=>fig({shin:10,thigh:35,torso:60,ua:20-20*u,fa:20+65*u}),5),5,['shortpull']);
+expect('heaved row',run('row',u=>fig({shin:10,thigh:35,torso:60-32*u,ua:-85*u,fa:5-5*u}),5),5,['swing']);
+expect('good deadlift',run('deadlift',u=>fig({shin:12*u,thigh:55*u,torso:55*u,ua:0,fa:0}),4),4,[]);
+// front view: jump and knee cave
+const front=o=>{const p=[];for(let i=0;i<33;i++)p.push({x:400,y:100-o.up});const b=(i,dx,y)=>{p[i]={x:400+dx,y:y-o.up};p[i+1]={x:400-dx,y:y-o.up}};b(11,45,150);b(13,55,215);b(15,60,275);b(23,28,290+o.dip);b(25,o.kn,400+o.dip*.4);b(27,32,510);b(29,32,520);b(31,36,525);return p};
+test('jump height and cave',()=>{let s=run('jump',(u,x=0)=>front({up:x>.3&&x<.7?Math.sin((x-.3)/.4*Math.PI)*140:0,dip:x>.7&&x<.98?45:0,kn:32}),3,1.6,{heightIn:70});console.log('jump',s.best,ids(s));assert.equal(s.n,3);assert.ok(Math.abs(s.best-140*70*.88/410)<2.5);assert.deepEqual(ids(s),[]);
+ s=run('squatfront',u=>front({up:0,dip:110*u,kn:32-14*u}),4);console.log('cave',s.n,ids(s));assert.deepEqual([s.n,...ids(s)],[4,'cave']);s=run('squatfront',u=>front({up:0,dip:110*u,kn:32+8*u}),4);assert.deepEqual([s.n,...ids(s)],[4])});
+test('camera mapping',()=>{const c={};EX.forEach(e=>{const l=liftFor(e);if(l){assert.ok(LIFTS[l]);(c[l]??=[]).push(e.n)}});for(const k in c)console.log(k,c[k].length,c[k].slice(0,40).join('; '))});
